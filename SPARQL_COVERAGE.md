@@ -60,7 +60,7 @@ This document details the implementation status of SPARQL 1.1 functions in noir_
 | STRAFTER | fn:substring-after | ✅ | Implemented as `substring_after` - returns `([u8; N], u32)` byte array tuple. |
 | ENCODE_FOR_URI | fn:encode-for-uri | ✅ | Implemented as `encode_for_uri` - returns `([u8; R], u32)` byte array tuple. |
 | CONCAT | fn:concat | ✅ | Implemented as `concat_bytes` - returns `([u8; R], u32)` byte array tuple. Joins two byte arrays with separator support via `string_join_two`. |
-| langMatches | - (SPARQL-defined, RFC 4647) | ✅ | Implemented as `lang_matches` — RFC 4647 §3.3.1 **basic** filtering (SPARQL specifies basic, not extended, filtering): `"*"` matches any non-empty tag; otherwise case-insensitive exact match or prefix ending at a `-` subtag boundary. ASCII case fold (exact per RFC 5646 — tags/ranges are ASCII). Empty tag (no language) and empty range match nothing. |
+| langMatches | - (SPARQL-defined, RFC 4647) | ✅ | Implemented as `lang_matches` — RFC 4647 §3.3.1 **basic** filtering (SPARQL specifies basic, not extended, filtering): `"*"` matches any non-empty tag; otherwise case-insensitive exact match or prefix ending at a `-` subtag boundary. ASCII case fold (exact per RFC 5646 — tags/ranges are ASCII). As a sparq extension outside RFC 4647, an empty range matches only an empty tag. |
 | REGEX | fn:matches | 🔮 | Bounded circuit-friendly subset implemented (`matches_literal/anchored/prefix`, char-class matchers — sq-y73); FULL regex needs a bounded-NFA ZK-regex strategy, tracked sq-j8shy |
 | REPLACE | fn:replace | 🔮 | `replace_literal` (literal pattern + replacement) implemented; full regex replace tracked with REGEX (sq-j8shy) |
 

@@ -1077,14 +1077,12 @@ fn ascii_lower(b: u8) -> u8 {
 /// Both arguments follow the crate's logical-content convention (bytes before
 /// the first NUL). Semantics, matching SPARQL 1.1 17.4.3.6:
 ///
-/// - The range `"*"` matches any NON-EMPTY language tag (an empty `?tag` --
-///   SPARQL's "no language tag" -- matches nothing, including `"*"`).
+/// - The range `"*"` matches any NON-EMPTY language tag.
 /// - Otherwise the range matches iff, ASCII-case-insensitively, it equals the
 ///   tag exactly OR it is a prefix of the tag whose next byte is `'-'`
 ///   ("en" matches "en", "en-GB", "en-gb-oed"; it does NOT match "enx").
-/// - An empty (or all-NUL) range matches nothing: "" is not a valid basic
-///   language range, and returning false is the standard engine behaviour
-///   (Jena/Oxigraph agree).
+/// - An empty range is outside RFC 4647. For compatibility with sparq,
+///   it matches only an empty tag, including all-NUL padding.
 ///
 /// Case-insensitivity is the ASCII A-Z fold -- exact per RFC 5646, which
 /// restricts tags and ranges to ASCII letters/digits/hyphen. No extended
@@ -1114,11 +1112,10 @@ pub fn lang_matches<let N: u32, let M: u32>(tag: str<N>, range: str<M>) -> bool 
     let mut prefix_match = fits;
     for i in 0..M {
         let in_range = ((i as u32) < range_len) & fits;
-        // Clamped static read; when in_range holds, i < range_len <= tag_len
-        // <= N, so safe_tag_idx == i (same idiom as starts_with).
-        let safe_tag_idx = if i < N { i } else { 0 };
-        if in_range & (ascii_lower(tag_bytes[safe_tag_idx]) != ascii_lower(range_bytes[i])) {
-            prefix_match = false;
+        if i < N {
+            if in_range & (ascii_lower(tag_bytes[i]) != ascii_lower(range_bytes[i])) {
+                prefix_match = false;
+            }
         }
     }
 
@@ -1130,7 +1127,9 @@ pub fn lang_matches<let N: u32, let M: u32>(tag: str<N>, range: str<M>) -> bool 
         }
     }
 
-    if is_wildcard {
+    if range_len == 0 {
+        tag_len == 0
+    } else if is_wildcard {
         tag_len > 0
     } else {
         prefix_match & boundary
@@ -1803,17 +1802,25 @@ fn test_lang_matches_wildcard() {
 
 #[test]
 fn test_lang_matches_wildcard_rejects_empty_tag() {
-    // ... but an empty tag (no language) matches nothing, including "*".
+    // ... but an empty tag (no language) does not match "*".
     let tag: str<3> = "\0\0\0";
     let range: str<1> = "*";
     assert(!lang_matches(tag, range));
 }
 
 #[test]
-fn test_lang_matches_empty_range_matches_nothing() {
+fn test_lang_matches_empty_range_rejects_nonempty_tag() {
     let tag: str<2> = "en";
     let range: str<2> = "\0\0";
     assert(!lang_matches(tag, range));
+}
+
+#[test]
+fn test_lang_matches_empty_tag_and_range() {
+    assert(lang_matches("", ""));
+    assert(lang_matches("\0", "\0\0"));
+    assert(!lang_matches("", "*"));
+    assert(!lang_matches("en", ""));
 }
 
 #[test]
