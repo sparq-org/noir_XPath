@@ -87,7 +87,8 @@ pub fn matches_literal<let N: u32, let M: u32>(input: str<N>, pattern: str<M>, c
     let empty_pat = plen == 0;
     let mut found = empty_pat;
 
-    if (!empty_pat) & (M <= N) {
+    // Only the logical pattern must fit, regardless of padding.
+    if !empty_pat {
         // Try every start position; data-oblivious (no early break).
         for i in 0..N {
             // Can this position even fit the pattern?
@@ -555,4 +556,11 @@ fn test_replace_literal_no_match() {
     for i in 0..5 {
         assert(out[i] == expected[i]);
     }
+}
+
+#[test]
+fn test_matches_literal_wider_padded_pattern() {
+    assert(matches_literal("abc", "b\0\0\0", false));
+    assert(matches_literal("abc", "C\0\0\0", true));
+    assert(!matches_literal("abc", "abcd", false));
 }
