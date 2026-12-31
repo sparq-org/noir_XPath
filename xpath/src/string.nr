@@ -448,9 +448,11 @@ pub fn normalize_space<let N: u32>(s: str<N>) -> ([u8; N], u32) {
     }
 
     // Remove trailing space if present
-    if (result_len > 0) & (result[result_len - 1] == 32) {
-        result[result_len - 1] = 0;
-        result_len -= 1;
+    if result_len > 0 {
+        if result[result_len - 1] == 32 {
+            result[result_len - 1] = 0;
+            result_len -= 1;
+        }
     }
 
     (result, result_len)
@@ -1909,4 +1911,15 @@ fn test_group_concat_count_over_capacity_fails() {
     let lens: [u32; 2] = [1, 1];
     let sep: [u8; 1] = [32];
     let _ = group_concat::<1, 2, 1, 5>(values, lens, 3, sep, 1);
+}
+
+#[test]
+fn test_normalize_space_only_xml_whitespace() {
+    assert_eq(normalize_space("  "), ([0, 0], 0));
+    assert_eq(normalize_space("\t\r\n"), ([0, 0, 0], 0));
+}
+
+#[test]
+fn test_normalize_space_empty() {
+    assert_eq(normalize_space("").1, 0);
 }
