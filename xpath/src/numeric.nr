@@ -252,9 +252,10 @@ pub fn fn_number_from_string<let N: u32>(s: str<N>) -> (i64, bool) {
         }
     }
 
-    // Check for sign
+    // Inspect only the first non-whitespace position, even after consuming a sign.
+    let sign_index = index;
     for i in 0..N {
-        if ((i as u32) == index) & is_valid {
+        if (i as u32) == sign_index {
             let b = bytes[i];
             if b == 0x2D {
                 // '-'
@@ -301,4 +302,12 @@ pub fn fn_number_from_string<let N: u32>(s: str<N>) -> (i64, bool) {
     let result_value = if negative { -value } else { value };
 
     (result_value, is_valid)
+}
+
+#[test]
+fn test_number_allows_only_one_sign() {
+    assert(!fn_number_from_string("+-1").1);
+    assert(!fn_number_from_string(" ++2").1);
+    assert(!fn_number_from_string("--3").1);
+    assert_eq(fn_number_from_string(" -4 "), (-4, true));
 }
