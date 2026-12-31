@@ -47,6 +47,24 @@ pub fn fn_boolean_from_unsigned(value: u64) -> bool {
 // String to Type Conversions
 // ============================================================================
 
+// XSD whiteSpace="collapse" permits surrounding XML whitespace. Keep
+// interior whitespace so the lexical checks below still reject it.
+fn trimmed_bounds<let N: u32>(bytes: [u8; N], len: u32) -> (u32, u32) {
+    let mut start: u32 = 0;
+    let mut end: u32 = 0;
+    for i in 0..N {
+        let b = bytes[i];
+        let space = (b == 32) | (b == 9) | (b == 10) | (b == 13);
+        if (i < len) & !space {
+            if end == 0 {
+                start = i;
+            }
+            end = i + 1;
+        }
+    }
+    (start, end)
+}
+
 /// Converts the string "true" or "false" to xs:boolean.
 /// Also accepts "1" and "0" per XPath spec.
 ///
@@ -62,12 +80,13 @@ pub fn string_to_boolean<let N: u32>(bytes: [u8; N], len: u32) -> (bool, bool) {
     let mut result_val = false;
     let mut result_valid = false;
 
-    // Safely get bytes with default 0 if out of bounds
-    let b0 = if N > 0 { bytes[0] } else { 0 };
-    let b1 = if N > 1 { bytes[1] } else { 0 };
-    let b2 = if N > 2 { bytes[2] } else { 0 };
-    let b3 = if N > 3 { bytes[3] } else { 0 };
-    let b4 = if N > 4 { bytes[4] } else { 0 };
+    let (start, end) = trimmed_bounds(bytes, len);
+    let len = end - start;
+    let b0 = if len > 0 { bytes[start + 0] } else { 0 };
+    let b1 = if len > 1 { bytes[start + 1] } else { 0 };
+    let b2 = if len > 2 { bytes[start + 2] } else { 0 };
+    let b3 = if len > 3 { bytes[start + 3] } else { 0 };
+    let b4 = if len > 4 { bytes[start + 4] } else { 0 };
 
     // Check for "true" (case-sensitive per XSD)
     let is_true = (len == 4)
@@ -156,33 +175,16 @@ pub fn string_to_unsigned<let N: u32>(bytes: [u8; N], len: u32) -> (u64, bool) {
 /// * `(value, true)` if parsing succeeded
 /// * `(0, false)` if parsing failed
 pub fn string_to_integer<let N: u32>(bytes: [u8; N], len: u32) -> (i64, bool) {
-    // Empty string is invalid
-    let mut valid = len > 0;
-
-    let mut start: u32 = 0;
-    let mut negative = false;
-
-    // Check for sign (only if we have at least one char)
-    if len > 0 {
-        if bytes[0] == 45 {
-            // '-'
-            negative = true;
-            start = 1;
-        } else if bytes[0] == 43 {
-            // '+'
-            start = 1;
-        }
-    }
-
-    // Must have at least one digit after sign
-    if start >= len {
-        valid = false;
-    }
+    let (first, end) = trimmed_bounds(bytes, len);
+    let sign = if first < end { bytes[first] } else { 0 };
+    let negative = sign == 45;
+    let start = if negative | (sign == 43) { first + 1 } else { first };
+    let mut valid = start < end;
 
     let mut result: i64 = 0;
 
     for i in 0..N {
-        if (i >= start) & (i < len) & valid {
+        if (i >= start) & (i < end) & valid {
             let c = bytes[i];
             // Check if digit
             if (c >= 48) & (c <= 57) {
@@ -475,4 +477,21 @@ fn test_unsigned_to_string() {
     let (bytes2, len2): ([u8; 10], u32) = unsigned_to_string(0);
     assert(len2 == 1);
     assert(bytes2[0] == 48); // '0'
+}
+
+#[test]
+fn test_integer_xml_whitespace() {
+    assert_eq(string_to_integer(" 5".as_bytes(), 2), (5, true));
+    assert_eq(string_to_integer("\t-5\r\nx".as_bytes(), 5), (-5, true));
+    assert(!string_to_integer("1 2".as_bytes(), 3).1);
+    assert(!string_to_integer(" + ".as_bytes(), 3).1);
+}
+
+#[test]
+fn test_boolean_xml_whitespace() {
+    assert_eq(string_to_boolean(" true ".as_bytes(), 6), (true, true));
+    assert_eq(string_to_boolean("\nfalse\t".as_bytes(), 7), (false, true));
+    assert_eq(string_to_boolean(" 1x".as_bytes(), 2), (true, true));
+    assert(!string_to_boolean("tr ue".as_bytes(), 5).1);
+    assert(!string_to_boolean("  ".as_bytes(), 2).1);
 }
